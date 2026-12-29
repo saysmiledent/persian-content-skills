@@ -1,0 +1,9 @@
+*
+!.gitignore
+!README.md
+!app.py
+!studio.html
+!voice.py
+!Start-Windows.cmd
+!requirements.txt
+!test_studio.py
