@@ -1,0 +1,9 @@
+chatterbox-tts==0.1.7
+numpy==1.26.4
+soundfile==0.14.0
+imageio-ffmpeg==0.8.2
+fastapi==0.163.2
+uvicorn==0.58.0
+huggingface-hub==1.33.0
+resemble-perth==1.0.1
+setuptools==78.1.0
