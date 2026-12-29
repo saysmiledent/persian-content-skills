@@ -1,0 +1,96 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>SayVoice · استودیوی صدا</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vh 5vw 6vh;max-width:1260px;background:#eff4f4;color:#142d37;font:16px/1.9 Tahoma,Arial,sans-serif}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{direction:ltr;border-bottom:1px solid #c6d6d5;padding-bottom:18px}strong{font:bold 26px Arial;letter-spacing:-1px}strong i{color:#10766b;font-style:normal}small,#note{color:#4d656c;font-size:14px}
+nav{margin:28px 0 16px}h1{font-size:clamp(22px,3vw,32px);margin:0}h2{font-size:19px;margin:0}main{display:grid;grid-template-columns:1fr 1.15fr;gap:18px}
+section{min-width:0;background:white;border-radius:20px;padding:24px;box-shadow:0 6px 26px #154a4b09}
+button,select,a,input::file-selector-button{border:0;border-radius:12px;background:#e5efee;color:#155c56;padding:11px 17px;font:inherit;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.5;cursor:default}button:enabled:hover,a:hover{filter:brightness(.93)}.primary{background:#086a5f;color:white;font-weight:bold;width:100%;margin:16px 0 6px}
+#del{color:#a03939;background:none;font-size:13px;padding:6px}#cue{background:#f1f7f6;margin:12px 0 18px;padding:15px;border-radius:12px;border-right:4px solid #99cabf}
+audio,textarea,input[type=file]{width:100%;margin:12px 0}textarea{font:inherit;border:1px solid #ccdbde;border-radius:12px;padding:14px;resize:vertical;min-height:164px}
+input{max-width:100%;accent-color:#086a5f}label{display:block;font-size:14px}input[type=range]{width:100%;direction:ltr}
+output{font:14px monospace}#state{color:#117968}#note{min-height:34px;overflow-wrap:anywhere}#notice{color:#92520b}#save{display:block;text-align:center} [hidden]{display:none!important}
+@media(max-width:780px){main{grid-template-columns:1fr}section{padding:18px}}
+</style>
+<header><strong>Say<i>Voice</i></strong><small>● &nbsp; LOCAL STUDIO &nbsp; / &nbsp; FA + RU</small><output dir="ltr" id="status">…</output></header>
+<nav><h1>استودیوی صدای من</h1><select id="lang" aria-label="زبان"><option value="fa">فارسی</option><option value="ru">Русский</option></select></nav>
+<div id="note" role="status">برای هر زبان یک بار صدای خودت را ضبط کن. در اولین اجرا دانلود مدل زمان می‌برد.</div>
+<main><section>
+<div class="row"><h2>۱ · نمونهٔ صدا</h2><small id="state"></small></div>
+<small>۵ تا ۱۰ ثانیه، اتاق آرام، با لحن طبیعی. متن پیشنهادی</small>
+<p id="cue" dir="auto"></p>
+<div class="row"><button id="rec">● ضبط با میکروفون</button><output id="time"></output></div>
+<label>یا فایل صوتی انتخاب کن<input type="file" id="file" accept="audio/*,.ogg,.m4a,.webm,.opus"></label>
+<audio id="preview" controls hidden></audio>
+<label><input type="checkbox" id="consent"> این صدای خودم است و می‌خواهم پروفایل بسازم.</label>
+<button id="enroll" class="primary">ساخت پروفایل محلی</button>
+<button id="del" hidden>حذف پروفایل این زبان</button>
+<p><small>پروفایل روی همین دستگاه می‌ماند. مثل فایل ضبط‌شده از آن محافظت کن. متن و ویس به گیت‌هاب ارسال نمی‌شوند.</small></p>
+</section><section>
+<div class="row"><h2>۲ · ساخت گویندگی</h2><select id="format" aria-label="فرمت"><option value="wav">WAV</option><option value="mp3">MP3</option></select></div>
+<textarea id="text" aria-label="متن گویندگی" maxlength="1500" dir="auto"></textarea>
+<div class="row"><small>عددها را با حروف بنویس.</small><output id="length" dir="ltr"></output></div>
+<label>سرعت <output id="s"></output><input id="speed" type="range" min=".8" max="1.2" step=".05" value="1"></label>
+<label>تأکید <output id="e"></output><input id="style" type="range" min=".3" max=".75" step=".05" value=".5"></label>
+<button id="make" class="primary">تبدیل متن به صدای من</button>
+<audio id="out" controls hidden></audio><a id="save" hidden>ذخیرهٔ فایل</a>
+<small id="notice">قبل از انتشار، تلفظ اسم‌ها و کامل بودن جمله‌ها را بررسی کن.</small>
+</section></main>
+<script>
+const $=id=>document.getElementById(id), token='__KEY__';
+let lang='fa',refs=null,busy=false,has={},recording=false,recorder,clock;
+const cue={fa:'سلام، من سیوان هستم. امروز می‌خوام یه نکته‌ی ساده رو بگم که خیلی‌ها موقع مسواک زدن بهش توجه نمی‌کنن.',ru:'Привет, я Сейван. Сегодня я расскажу об одной простой вещи, которую многие упускают, когда чистят зубы.'};
+const texts={fa:'آخرین بار که مسواکت رو عوض کردی، کی بود؟',ru:'А вы помните, когда в последний раз меняли зубную щётку?'};
+function note(t){$('note').textContent=t}
+function update(){
+ $('state').textContent=has[lang]?'پروفایل آماده است':'بدون پروفایل';
+ $('del').hidden=!has[lang];
+ for(const id of ['lang','file','del','format','text','style','speed','consent'])$(id).disabled=busy||recording;
+ $('make').disabled=busy||recording||!has[lang]||!$('text').value.trim();
+ $('rec').disabled=busy;
+ $('enroll').disabled=busy||recording||!refs||!$('consent').checked;
+ $('length').textContent=$('text').value.length+' / 1500';
+ $('s').textContent=$('speed').value+'×';$('e').textContent=$('style').value;
+}
+async function call(path,body,headers={}){
+ const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'X-Studio':token,...headers},body});
+ if(!res.ok)throw Error((await res.text()).slice(0,240)||'اتصال قطع شد. صفحه را دوباره باز کن.');
+ return res;
+}
+async function poll(){try{const st=await(await call('/status')).json();has=st.profiles;$('status').textContent=st.status==='Ready'?st.device.toUpperCase()+' · Ready':st.status;update()}catch{$('status').textContent='Offline'}}
+async function work(fn){
+ busy=true;update();note('در حال اجرا… پیشرفت را بالای صفحه یا در پنجره اجرا ببین.');
+ try{await fn()}catch(err){note(err.message)}finally{busy=false;await poll();update()}
+}
+function media(id,data){const a=$(id);a.pause();if(a.src)URL.revokeObjectURL(a.src);a.removeAttribute('src');a.hidden=!data;if(data)a.src=URL.createObjectURL(data);a.load()}
+function pick(blob){refs=blob;$('consent').checked=false;media('preview',blob);update()}
+function clearOut(){media('out',null);$('save').hidden=true;$('save').removeAttribute('href')}
+function switchLang(){texts[lang]=$('text').value;lang=$('lang').value;$('cue').textContent=cue[lang];$('text').value=texts[lang];$('file').value='';$('time').textContent='';clearOut();pick(null)}
+$('lang').onchange=switchLang;
+$('file').onchange=()=>pick($('file').files[0]);
+$('rec').onclick=async()=>{
+ if(recording){if(recorder.state==='recording')recorder.stop();return}
+ let stream;busy=true;update();
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{autoGainControl:false,noiseSuppression:false,echoCancellation:false}});
+  const blocks=[];recorder=new MediaRecorder(stream);
+  recorder.ondataavailable=ev=>blocks.push(ev.data);
+  recorder.onstop=()=>{clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recording=false;$('rec').textContent='● ضبط دوباره';$('file').value='';pick(new Blob(blocks,{type:recorder.mimeType}));note('نمونه را گوش کن، سپس ساخت پروفایل را بزن.')};
+  recorder.start();recording=true;$('rec').textContent='■ توقف ضبط';const start=Date.now();
+  clock=setInterval(()=>{let t=(Date.now()-start)/1000;$('time').textContent=t.toFixed(1)+' s';if(t>=9.8&&recorder.state==='recording')recorder.stop()},100)
+ }catch{if(stream)stream.getTracks().forEach(t=>t.stop());note('میکروفون در دسترس نیست. فایل صوتی انتخاب کن.')}
+ finally{busy=false;update()}
+};
+$('enroll').onclick=()=>{if(has[lang]&&!confirm('پروفایل این زبان جایگزین شود؟'))return;work(async()=>{
+ const n=await(await call('/profile/'+lang,refs)).json();pick(null);$('file').value='';clearOut();note('پروفایل ذخیره شد · '+n+' ثانیه. حالا متن را به صدا تبدیل کن.')})};
+$('del').onclick=()=>{if(confirm('پروفایل این زبان از دستگاه پاک شود؟'))work(async()=>{await call('/remove/'+lang,'');clearOut();pick(null);$('file').value='';note('پروفایل حذف شد.')})};
+$('make').onclick=()=>work(async()=>{
+ clearOut();const fmt=$('format').value;
+ const data=await(await call('/render/'+lang+'/'+fmt,JSON.stringify({text:$('text').value,speed:$('speed').value,style:$('style').value}),{'Content-Type':'application/json'})).blob();
+ media('out',data);$('save').href=$('out').src;$('save').download='SayVoice-'+lang+'-'+Date.now()+'.'+fmt;$('save').hidden=false;note('صدا آماده است. قبل از خروج فایل را ذخیره کن.')
+});
+for(const id of ['text','style','speed','consent'])$(id).oninput=update;
+$('text').value=texts.fa;switchLang();poll();setInterval(poll,1800);
+</script></html>
