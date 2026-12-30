@@ -9,13 +9,13 @@ py -3.12 -c "import struct; assert struct.calcsize('P')==8" >nul 2>&1
 if errorlevel 1 goto missing
 py -3.12 -m venv "%V%" || goto fail
 :install
-if exist "%V%\sayvoice-v1.ok" goto launch
+if exist "%V%\sayvoice-v2.ok" goto launch
 echo Installing local CPU runtime. Keep this window open.
 "%V%\Scripts\python.exe" -m pip install --upgrade pip || goto fail
 "%V%\Scripts\python.exe" -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu || goto fail
 "%V%\Scripts\python.exe" -m pip install -r requirements.txt || goto fail
 "%V%\Scripts\python.exe" -c "import voice, app; from chatterbox.mtl_tts import ChatterboxMultilingualTTS" || goto fail
-echo OK>"%V%\sayvoice-v1.ok"
+echo OK>"%V%\sayvoice-v2.ok"
 :launch
 "%V%\Scripts\python.exe" app.py
 if errorlevel 1 goto fail
