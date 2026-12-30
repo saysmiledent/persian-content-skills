@@ -240,7 +240,32 @@ def perform(lang, rows, mapping='', speed=1., amount=0.75, fmt='wav', style=None
                 waves.append(np.zeros(round(RATE*pause/1000), dtype='float32'))
     finally:
         obj.conds = None
-    wav = np.concatenate(waves)
+    return encode(np.concatenate(waves), fmt)
+
+
+def reshape(data, mood, amount=.75, speed=1., fmt='wav', focus=None):
+    """Edit a verified performance directly, without resampling new words."""
+    if mood not in MOODS or fmt not in ('wav', 'mp3') or not (0 <= amount <= 1 and .8 <= speed <= 1.2):
+        raise ValueError('Invalid settings')
+    if focus is not None and not 0 <= focus <= 1:
+        raise ValueError('Invalid stress position')
+    raw = ffmpeg(data, [], ['-t', '31', '-ar', str(RATE), '-ac', '1', '-f', 'f32le'])
+    w = np.frombuffer(raw, dtype='<f4').copy()
+    if not RATE*.2 <= len(w) <= 30*RATE or not np.isfinite(w).all() or np.max(np.abs(w)) < .002:
+        raise ValueError('یک برداشت واضح، حداکثر سی ثانیه، انتخاب کن.')
+    w = inflect(w, mood, amount, focus=focus)
+    if focus is not None:
+        offset = (np.arange(len(w))-focus*len(w))/RATE
+        w *= 1 + .22*np.exp(-.5*(offset/.1)**2)
+    tempo = speed*MOODS[mood][2]
+    if abs(tempo-1) > 1e-5:
+        w = np.frombuffer(ffmpeg(w.astype('<f4').tobytes(),
+             ['-f','f32le','-ar',str(RATE),'-ac','1'],
+             ['-af',f'atempo={tempo}', '-f','f32le']), dtype='<f4').copy()
+    return encode(w, fmt)
+
+
+def encode(wav, fmt):
     if not np.isfinite(wav).all():
         raise ValueError('Invalid audio')
     wav *= min(3, 0.93 / np.max(np.abs(wav)))
