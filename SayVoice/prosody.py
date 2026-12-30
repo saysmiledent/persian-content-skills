@@ -14,9 +14,9 @@ MOODS = {
 }
 
 
-def inflect(w, mood, amount, rate=24000):
+def inflect(w, mood, amount, rate=24000, focus=None):
     """Praat overlap-add on the existing F0 track, preserving unvoiced segments."""
-    if mood == 'neutral' or amount == 0:
+    if (mood == 'neutral' and focus is None) or amount == 0:
         return w
     import parselmouth as pm
     from parselmouth.praat import call
@@ -32,6 +32,8 @@ def inflect(w, mood, amount, rate=24000):
     bend = np.interp(x, [0, .24, .52, .78, 1], MOODS[mood][4])
     if mood == "question":
         bend = np.interp(times-times[-1], [-.50, -.28, -.08, 0], [0, -.3, 1.6, 2.3])
+    if focus is not None:
+        bend += 1.65 * np.exp(-0.5*((times-focus*snd.duration)/0.105)**2)
     call(tier, 'Remove points between', 0, snd.duration)
     for t, f in zip(times, freq * 2**(amount*bend/12)):
         call(tier, "Add point", float(t), float(f))
