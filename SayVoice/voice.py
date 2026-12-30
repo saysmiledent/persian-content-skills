@@ -1,4 +1,5 @@
 """Local two-language voice profiles. No reference or script is sent to a service."""
+from prosody import MOODS, inflect, lexicon
 import gc
 import hashlib
 import io
@@ -38,10 +39,11 @@ current = None
 device = "cpu"
 
 
-def profile(lang):
-    if lang not in T3:
+def profile(lang, mood="neutral"):
+    if lang not in T3 or mood not in MOODS:
         raise ValueError("Invalid language")
-    return HOME / ("speaker-" + lang + ".pt")
+    suffix = "" if mood == "neutral" else "-" + mood
+    return HOME / ("speaker-" + lang + suffix + ".pt")
 
 
 def ffmpeg(data, before, after):
@@ -149,7 +151,8 @@ def engine(lang):
     return model
 
 
-def enroll(lang, data):
+def enroll(lang, data, mood="neutral"):
+    target = profile(lang, mood)
     global status
     w = reference(data)
     obj = engine(lang)
@@ -162,49 +165,92 @@ def enroll(lang, data):
             obj.prepare_conditionals(str(wav), exaggeration=0.5)
             prompt = Path(tmp) / "voice.pt"
             obj.conds.to("cpu").save(prompt)
-            prompt.replace(profile(lang))
+            prompt.replace(target)
         finally:
             obj.conds = None
     return round(len(w)/RATE, 2)
 
 
-def synth(lang, text, speed=1.0, style=0.5, fmt="wav"):
+def plan(lang, rows, mapping=''):
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 48:
+        raise ValueError('بین یک تا ۴۸ بخش بنویس.')
+    result = []
+    total = 0
+    for row in rows:
+        mood = row.get('mood', 'neutral')
+        pause = int(row.get('pause', 240))
+        if mood not in MOODS or not 0 <= pause <= 2000:
+            raise ValueError("Invalid direction")
+        original = str(row['text']).strip()
+        if len(original) > 1500:
+            raise ValueError('متن خیلی بلند است.')
+        spoken = lexicon(original, mapping)
+        total += len(spoken)
+        if total > 1500:
+            raise ValueError('مجموع متن خواندنی از ۱۵۰۰ نویسه بیشتر شده است.')
+        pieces = parts(spoken, lang)
+        for i, piece in enumerate(pieces):
+            last = i == len(pieces)-1
+            mark = MOODS[mood][3]
+            if last and mark and not piece.endswith(('?', '!')):
+                piece = piece.rstrip('.…') + mark
+            result.append((piece, mood, pause if last else 150))
+    if not 1 <= len(result) <= 64:
+        raise ValueError('تعداد جمله‌ها باید بین یک تا ۶۴ باشد.')
+    return result
+
+
+def perform(lang, rows, mapping='', speed=1., amount=0.75, fmt='wav', style=None):
     global status
-    chunks = parts(text, lang)
+    chunks = plan(lang, rows, mapping)
     if not profile(lang).exists():
-        raise ValueError("اول برای این زبان پروفایل صدا بساز.")
-    if not (0.8 <= speed <= 1.2 and 0.3 <= style <= 0.75 and fmt in ("wav", "mp3")):
+        raise ValueError("اول برای این زبان پروفایل پایه بساز.")
+    if not (0.8 <= speed <= 1.2 and 0 <= amount <= 1 and fmt in ("wav", "mp3")
+            and (style is None or 0.3 <= style <= 0.75)):
         raise ValueError("Invalid output settings")
     obj = engine(lang)
     from chatterbox.mtl_tts import Conditionals
-    obj.conds = Conditionals.load(profile(lang), map_location="cpu").to(device)
+    anchor = Conditionals.load(profile(lang), map_location="cpu").t3.speaker_emb
     waves = []
     try:
-        for i, sentence in enumerate(chunks):
-            status = f"{device.upper()} · {i+1} / {len(chunks)}"
+        for i, (sentence, mood, pause) in enumerate(chunks):
+            status = f"{device.upper()} · {mood} · {i+1} / {len(chunks)}"
+            ref = profile(lang, mood)
+            acted = mood != "neutral" and ref.exists()
+            obj.conds = Conditionals.load(ref if acted else profile(lang), map_location="cpu")
+            # Anchor T3's speaker identity while using the selected take's timing and acoustics.
+            obj.conds.t3.speaker_emb = anchor.clone()
+            obj.conds.to(device)
+            exag, cfg, tempo, _, _ = MOODS[mood]
             audio = obj.generate(sentence, language_id="ru" if lang == "ru" else None,
-                                 exaggeration=style, cfg_weight=0.5,
-                                 temperature=0.58 if lang == "fa" else 0.72)
+                                 exaggeration=style if style is not None else exag,
+                                 cfg_weight=cfg, temperature=0.58 if lang == "fa" else 0.72)
             w = audio.detach().cpu().numpy().reshape(-1).copy()
             if not np.isfinite(w).all() or len(w) < 2400 or np.max(np.abs(w)) < 0.002:
                 raise ValueError(f"Empty audio in part {i+1}. Retry with a shorter sentence.")
+            w = inflect(w, mood, amount*(0.35 if acted else 1))
+            if abs(tempo*speed-1) > 1e-5:
+                raw = ffmpeg(w.astype('<f4').tobytes(), ['-f','f32le','-ar',str(RATE),'-ac','1'],
+                             ['-af',f'atempo={tempo*speed}', '-f','f32le'])
+                w = np.frombuffer(raw, dtype='<f4').copy()
             w[:120] *= np.linspace(0, 1, 120)
             w[-120:] *= np.linspace(1, 0, 120)
-            if i:
-                waves.append(np.zeros(int(RATE * 0.18), dtype="float32"))
             waves.append(w)
+            if i+1 < len(chunks):
+                waves.append(np.zeros(round(RATE*pause/1000), dtype='float32'))
     finally:
         obj.conds = None
     wav = np.concatenate(waves)
+    if not np.isfinite(wav).all():
+        raise ValueError('Invalid audio')
     wav *= min(3, 0.93 / np.max(np.abs(wav)))
-    params = ["-af", f"atempo={speed}"]
     if fmt == "mp3":
-        params += ["-codec:a", "libmp3lame", "-b:a", "160k", "-f", "mp3"]
-    else:
-        params += ["-f", "f32le"]
-    out = ffmpeg(wav.astype("<f4").tobytes(), ["-f", "f32le", "-ar", str(RATE), "-ac", "1"], params)
-    if fmt == "mp3":
-        return out
+        return ffmpeg(wav.astype('<f4').tobytes(), ['-f','f32le','-ar',str(RATE),'-ac','1'],
+                      ['-codec:a','libmp3lame','-b:a','160k','-f','mp3'])
     buf = io.BytesIO()
-    sf.write(buf, np.frombuffer(out, dtype="<f4"), RATE, format="WAV", subtype="PCM_16")
+    sf.write(buf, wav, RATE, format="WAV", subtype="PCM_16")
     return buf.getvalue()
+
+
+def synth(lang, text, speed=1.0, style=0.5, fmt="wav"):
+    return perform(lang, [dict(text=text)], speed=speed, style=style, fmt=fmt)
