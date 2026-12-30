@@ -87,6 +87,22 @@ class Checks(unittest.TestCase):
                 self.assertFalse(voice.profile('fa','question').exists())
                 self.assertEqual(voice.profile('fa').read_bytes(),b'base')
 
+    def test_locked_pronunciation(self):
+        src = tone(3)
+        data = voice.reshape(src, 'question', focus=0.55)
+        samples, sr = sf.read(io.BytesIO(data))
+        self.assertEqual(sr, 24000)
+        self.assertEqual(len(samples), 3*24000)
+        self.assertLess(float(np.max(abs(samples))), 1)
+        with self.assertRaises(ValueError):
+            voice.reshape(src, 'question', focus=1.1)
+        with TestClient(app.app, base_url="http://127.0.0.1") as c:
+            r=c.post('/reshape/calm/mp3?focus=0.3', content=src,
+                     headers={'x-studio':app.KEY, 'origin':'http://127.0.0.1'})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.headers['content-type'], 'audio/mpeg')
+            self.assertGreater(len(r.content), 10000)
+
     def test_mp3(self):
         data = voice.ffmpeg(tone(6), [], ['-codec:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3'])
         self.assertGreater(len(voice.reference(data)), 5*24000)
