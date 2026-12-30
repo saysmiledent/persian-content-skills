@@ -59,6 +59,12 @@ details{margin:12px 0}summary{cursor:pointer;color:#12695d}#save,#saveB{display:
 <button id="make" class="primary">ساخت گویندگی کامل</button>
 <small id="titleA" hidden></small><audio id="out" controls hidden></audio><a id="save" hidden>ذخیرهٔ برداشت آخر</a>
 <small id="titleB" hidden></small><audio id="outB" controls hidden></audio><a id="saveB" hidden>ذخیرهٔ برداشت قبلی</a>
+<details id="lockbox" hidden><summary>حفظ تلفظ و تنظیم تکیه روی صدا</summary>
+<small>روی آخرین اجرای اصلی کار می‌کند. صدا را پخش کن، روی هجای موردنظر مکث کن و علامت تکیه را بزن. برای حذف اثر، دوباره از بدون تکیه استفاده کن.</small>
+<audio id="sourceAudio" controls></audio>
+<div class="row"><button id="point" class="minor">تکیه در همین لحظه</button><button class="minor" id="unpoint">بدون تکیه</button><output id="where">—</output></div>
+<div class="row"><select id="bend" aria-label="حس با حفظ تلفظ"></select><button id="edit" class="minor">تنظیم همین برداشت</button></div>
+<small>حداکثر ۳۰ ثانیه. برای حفظ سرعت اولیه، سرعت را روی ۱ بگذار. این ابزار زیر و بمی، شدت و سرعت را تغییر می‌دهد.</small></details>
 <small id="notice">دو خروجی آخر برای مقایسه می‌مانند. قبل از تغییر زبان یا خروج ذخیره کن.</small>
 </section></main>
 <script>
@@ -71,7 +77,8 @@ $('take').innerHTML=options;
 const scripts={
 fa:{neutral:cue.fa,calm:'آروم نفس بکش. عجله‌ای نداریم. می‌تونیم قدم به قدم و با خیال راحت جلو بریم.',question:'یادت میاد آخرین بار کِی مسواکت رو عوض کردی؟ اصلاً به شکل موهاش دقت کردی؟',surprise:'واقعاً؟ یعنی همین یک تغییرِ کوچیک، این همه تفاوت ایجاد کرده؟ باورم نمی‌شه!',excited:'بالاخره آماده شد! بیاین با هم نتیجه رو ببینیم. من که خیلی برای این لحظه ذوق داشتم!',explain:'اول تصویر سمت راست رو نگاه کن. حالا همون قسمت رو توی تصویر سمت چپ مقایسه کن.'},
 ru:{neutral:cue.ru,calm:'Не спешите. Сделайте спокойный вдох. У нас достаточно времени, чтобы всё обсудить.',question:'А вы помните, когда в последний раз меняли зубную щётку? Обращали внимание на щетинки?',surprise:'Неужели? И такая маленькая деталь так сильно изменила результат? Вот это да!',excited:'Наконец-то всё готово! Давайте посмотрим на результат. Я так ждал этого момента!',explain:'Сначала посмотрите на снимок справа. А теперь сравните этот участок с тем, что вы видите слева.'}};
-let takes={},last=null;
+let takes={},last=null,source=null,focusAt=null;
+$('bend').innerHTML=options;
 const state={
  fa:{map:'مسواک = مِسواک',rows:[{text:'آخرین بار کی مسواک زدی؟',mood:'question',pause:380},{text:'بیا با هم یه نکته رو مرور کنیم.',mood:'explain',pause:240}]},
  ru:{map:'десны = дёсны',rows:[{text:'А вы помните, когда меняли зубную щётку?',mood:'question',pause:380},{text:'Давайте разберёмся вместе.',mood:'explain',pause:240}]}};
@@ -134,7 +141,7 @@ function media(id,data){const a=$(id);a.pause();if(a.src)URL.revokeObjectURL(a.s
 function pick(blob){refs=blob;$('consent').checked=false;media('preview',blob);update()}
 function clearOut(){
  for(const suffix of ['','B']){media('out'+suffix,null);$('save'+suffix).hidden=true;$('save'+suffix).removeAttribute('href');$('title'+(suffix||'A')).hidden=true}
- last=null
+ last=null;source=null;media('sourceAudio',null);$('lockbox').hidden=true
 }
 function takeChanged(){$('cue').textContent=scripts[lang][selected()];$('time').textContent='';$('file').value='';pick(null)}
 function switchLang(){
@@ -172,8 +179,23 @@ function render(rows,label){return work(async()=>{
  const data=await(await call('/render/'+lang+'/'+fmt,JSON.stringify({rows,mapping:$('map').value,speed:$('speed').value,amount:$('style').value}),{'Content-Type':'application/json'})).blob();
  if(last)display(last,'B');
  last={data,name:'SayVoice-'+lang+'-'+Date.now()+'.'+fmt,label};
- display(last,'');note('صدا آماده است. قبل از خروج فایل را ذخیره کن.')
+ source=data;focusAt=null;$('where').textContent='—';$('lockbox').hidden=false;
+ media('sourceAudio',source);display(last,'');note('صدا آماده است. قبل از خروج فایل را ذخیره کن.')
 })}
+$('point').onclick=()=>{
+ const a=$('sourceAudio');a.pause();if(!a.duration)return;
+ focusAt=a.currentTime/a.duration;$('where').textContent=a.currentTime.toFixed(2)+' s'
+};
+$('unpoint').onclick=()=>{focusAt=null;$('where').textContent='—'};
+$('edit').onclick=()=>work(async()=>{
+ const fmt=$('format').value,m=$('bend').value;
+ const q=new URLSearchParams({amount:$('style').value,speed:$('speed').value});
+ if(focusAt!==null)q.set('focus',focusAt);
+ const data=await(await call('/reshape/'+m+'/'+fmt+'?'+q,source)).blob();
+ if(last)display(last,'B');
+ last={data,name:'SayVoice-'+lang+'-'+Date.now()+'.'+fmt,label:'حفظ تلفظ · '+labels[m]};
+ display(last,'');note('ویرایش آماده است. اصل صدا در قسمت حفظ تلفظ باقی مانده.')
+});
 $('make').onclick=()=>render(getRows(),'اجرای کامل');
 for(const id of ['style','speed','consent'])$(id).oninput=update;
 switchLang();poll();setInterval(poll,1800);
