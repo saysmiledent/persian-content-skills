@@ -45,6 +45,48 @@ class Checks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 voice.synth('ru', 'Привет.')
 
+    def test_phrase_directions(self):
+        rows = [dict(text='وقتشه', mood='question', pause=550), dict(text='واقعاً', mood='surprise')]
+        steps = voice.plan('fa', rows, 'وقتشه = وَقتِشه')
+        self.assertEqual(steps, [('وَقتِشه?', 'question', 550), ('واقعاً!', 'surprise', 240)])
+        self.assertEqual(rows[0]['text'], 'وقتشه')
+        self.assertEqual(voice.lexicon('Замок и замок', 'замок = замо́к'), 'замо́к и замо́к')
+        self.assertEqual(voice.lexicon('десны десныX', 'десны = дёсны'), 'дёсны десныX')
+        self.assertEqual(voice.lexicon('دندان پزشک', 'دندان = دَندان\nدندان پزشک = دَندان پِزشک'), 'دَندان پِزشک')
+        for bad in [dict(text='hello', mood='../bad'),dict(text='hi',pause=-1)]:
+            with self.assertRaises(ValueError):
+                voice.plan('ru',[bad])
+        with self.assertRaises(ValueError):
+            voice.plan('ru',rows,'empty = ')
+
+    def test_tones(self):
+        w = voice.reference(tone(6))
+        for mood in voice.MOODS:
+            self.assertIs(voice.inflect(w, mood, 0), w)
+            result = voice.inflect(w, mood, 0.8)
+            self.assertEqual(len(result), len(w))
+            self.assertTrue(np.all(np.isfinite(result)))
+            if mood != 'neutral':
+                self.assertGreater(float(np.std(result-w)), 0.01)
+
+    def test_takes(self):
+        paths = {voice.profile(lang, m) for lang in ('fa','ru') for m in voice.MOODS}
+        self.assertEqual(len(paths), 12)
+        self.assertEqual(voice.profile('fa', 'neutral'), voice.profile('fa'))
+        with self.assertRaises(ValueError):
+            voice.profile('ru','../../other')
+        with tempfile.TemporaryDirectory() as d, patch.object(voice, 'HOME', Path(d)):
+            voice.profile('fa').write_bytes(b'base')
+            voice.profile('fa','question').write_bytes(b'take')
+            with TestClient(app.app, base_url="http://127.0.0.1") as c:
+                h={'x-studio':app.KEY, 'origin':'http://127.0.0.1'}
+                self.assertIn('question', c.get('/status',headers=h).json()['takes']['fa'])
+                res=c.post('/readback/fa',headers=h,json={'rows':[{'text':'هنوز','mood':'question'}]})
+                self.assertEqual(res.json()[0][0],'هنوز?')
+                self.assertEqual(c.post('/remove/fa?mood=question', headers=h).status_code,200)
+                self.assertFalse(voice.profile('fa','question').exists())
+                self.assertEqual(voice.profile('fa').read_bytes(),b'base')
+
     def test_mp3(self):
         data = voice.ffmpeg(tone(6), [], ['-codec:a', 'libmp3lame', '-b:a', '160k', '-f', 'mp3'])
         self.assertGreater(len(voice.reference(data)), 5*24000)
