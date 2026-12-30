@@ -98,6 +98,17 @@ def render(lang: Lang, fmt: Literal["mp3", "wav"], body: dict):
     return run(make)
 
 
+@app.post("/reshape/{mood}/{fmt}")
+async def reshape(mood: str, fmt: Literal["mp3","wav"], request: Request,
+                  amount: float=.75, speed: float=1., focus: float | None=None):
+    from starlette.concurrency import run_in_threadpool
+    data = await request.body()
+    def make():
+        result = voice.reshape(data, mood, amount, speed, fmt, focus)
+        return Response(result, media_type="audio/mpeg" if fmt == "mp3" else "audio/wav")
+    return await run_in_threadpool(run, make)
+
+
 if __name__ == "__main__":
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
