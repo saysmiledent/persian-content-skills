@@ -13,61 +13,136 @@ audio,textarea,input[type=file]{width:100%;margin:12px 0}textarea{font:inherit;b
 input{max-width:100%;accent-color:#086a5f}label{display:block;font-size:14px}input[type=range]{width:100%;direction:ltr}
 output{font:14px monospace}#state{color:#117968}#note{min-height:34px;overflow-wrap:anywhere}#notice{color:#92520b}#save{display:block;text-align:center} [hidden]{display:none!important}
 @media(max-width:780px){main{grid-template-columns:1fr}section{padding:18px}}
+main{grid-template-columns: minmax(0,.82fr) minmax(0,1.25fr);align-items:start}
+section{padding:22px}#rows article{padding:12px 14px;border:1px solid #dce5e4;border-radius:16px;margin:12px 0;background:#f9fbfb}
+#rows article:focus-within{border-color:#40897f}
+#rows textarea{background:transparent;min-height:62px;padding:4px 0;border:none;resize:vertical;margin:5px 0 0}
+#rows select, #rows button, .minor, #take, #format{padding:6px 12px;font-size:14px}
+#rows label{display:flex;align-items:center;gap:6px;color:#52706e}
+#rows .row{justify-content:start;gap:9px}
+#rows .source{color:#43746c;font-size:12px}
+#rows .remove{margin-inline-start:auto;color:#72434e;background:transparent}
+#map{min-height:82px;margin:6px 0;line-height:1.75;padding:10px}
+#readout{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;border-radius:8px;background:#eff7f3;padding:10px;font-size:15px}
+details{margin:12px 0}summary{cursor:pointer;color:#12695d}#save,#saveB{display:block;text-align:center}
+#state{display:block;margin:6px 0}#note{margin-bottom:8px}.pair{display:flex;gap:24px}.pair label{flex:1}
+#take{min-width:110px}
+#legend{color:#355b60;font-size:13px;margin:10px 0 0}
+@media(max-width:850px){main{grid-template-columns:1fr}section{padding:16px}}
 </style>
-<header><strong>Say<i>Voice</i></strong><small>● &nbsp; LOCAL STUDIO &nbsp; / &nbsp; FA + RU</small><output dir="ltr" id="status">…</output></header>
+<header><strong>Say<i>Voice</i></strong><small>● &nbsp; LOCAL STUDIO &nbsp; / &nbsp; 02</small><output dir="ltr" id="status">…</output></header>
 <nav><h1>استودیوی صدای من</h1><select id="lang" aria-label="زبان"><option value="fa">فارسی</option><option value="ru">Русский</option></select></nav>
-<div id="note" role="status">برای هر زبان یک بار صدای خودت را ضبط کن. در اولین اجرا دانلود مدل زمان می‌برد.</div>
+<div id="note" role="status">با ضبط صدای پایه شروع کن. برای هر جمله لحن و مکث دلخواهت را انتخاب کن.</div>
 <main><section>
-<div class="row"><h2>۱ · نمونهٔ صدا</h2><small id="state"></small></div>
-<small>۵ تا ۱۰ ثانیه، اتاق آرام، با لحن طبیعی. متن پیشنهادی</small>
+<div class="row"><h2>۱ · نمونهٔ صدا</h2><select id="take" aria-label="لحن ضبط"></select></div><small id="state"></small>
+<small>۵ تا ۱۰ ثانیه، اتاق آرام، لحن انتخابی را با صدای خودت اجرا کن.</small>
 <p id="cue" dir="auto"></p>
 <div class="row"><button id="rec">● ضبط با میکروفون</button><output id="time"></output></div>
 <label>یا فایل صوتی انتخاب کن<input type="file" id="file" accept="audio/*,.ogg,.m4a,.webm,.opus"></label>
 <audio id="preview" controls hidden></audio>
 <label><input type="checkbox" id="consent"> این صدای خودم است و می‌خواهم پروفایل بسازم.</label>
-<button id="enroll" class="primary">ساخت پروفایل محلی</button>
-<button id="del" hidden>حذف پروفایل این زبان</button>
-<p><small>پروفایل روی همین دستگاه می‌ماند. مثل فایل ضبط‌شده از آن محافظت کن. متن و ویس به گیت‌هاب ارسال نمی‌شوند.</small></p>
+<button id="enroll" class="primary">ذخیرهٔ برداشت روی دستگاه</button>
+<button id="del" hidden>حذف همین برداشت</button>
+<div id="legend"></div><p><small>پروفایل روی همین دستگاه می‌ماند. مثل فایل ضبط‌شده از آن محافظت کن. متن و ویس به گیت‌هاب ارسال نمی‌شوند.</small></p>
 </section><section>
 <div class="row"><h2>۲ · ساخت گویندگی</h2><select id="format" aria-label="فرمت"><option value="wav">WAV</option><option value="mp3">MP3</option></select></div>
-<textarea id="text" aria-label="متن گویندگی" maxlength="1500" dir="auto"></textarea>
-<div class="row"><small>عددها را با حروف بنویس.</small><output id="length" dir="ltr"></output></div>
-<label>سرعت <output id="s"></output><input id="speed" type="range" min=".8" max="1.2" step=".05" value="1"></label>
-<label>تأکید <output id="e"></output><input id="style" type="range" min=".3" max=".75" step=".05" value=".5"></label>
-<button id="make" class="primary">تبدیل متن به صدای من</button>
-<audio id="out" controls hidden></audio><a id="save" hidden>ذخیرهٔ فایل</a>
-<small id="notice">قبل از انتشار، تلفظ اسم‌ها و کامل بودن جمله‌ها را بررسی کن.</small>
+<div id="rows"></div>
+<div class="row"><button id="add" class="minor">＋ جملهٔ بعدی</button><output id="length" dir="ltr"></output></div>
+<details><summary>تنظیم تلفظ و تکیهٔ واژه‌ها</summary>
+<small>هر خط یک جایگزینی برای خواندن. در روسی علامت تکیه را بعد از واکه بگذار. متن اصلی دست‌نخورده می‌ماند.</small>
+<textarea id="map" aria-label="واژه‌نامه" dir="auto" maxlength="8000"></textarea>
+<div class="row"><button class="minor" id="mark">افزودن تکیه ◌́</button><button class="minor" id="show">پیش‌نمایش متن خواندنی</button></div>
+<p id="readout" dir="auto" hidden></p>
+<small>واژه‌نامه تا بستن یا بازخوانی صفحه در حافظه می‌ماند. تکیه و اعراب راهنمای مدل‌اند. نتیجه را گوش کن.</small></details>
+<div class="pair"><label>سرعت <output id="s"></output><input id="speed" type="range" min=".8" max="1.2" step=".05" value="1"></label>
+<label>تغییر زیر و بمی <output id="e"></output><input id="style" type="range" min="0" max="1" step=".05" value=".75"></label></div>
+<button id="make" class="primary">ساخت گویندگی کامل</button>
+<small id="titleA" hidden></small><audio id="out" controls hidden></audio><a id="save" hidden>ذخیرهٔ برداشت آخر</a>
+<small id="titleB" hidden></small><audio id="outB" controls hidden></audio><a id="saveB" hidden>ذخیرهٔ برداشت قبلی</a>
+<small id="notice">دو خروجی آخر برای مقایسه می‌مانند. قبل از تغییر زبان یا خروج ذخیره کن.</small>
 </section></main>
 <script>
 const $=id=>document.getElementById(id), token='__KEY__';
 let lang='fa',refs=null,busy=false,has={},recording=false,recorder,clock;
 const cue={fa:'سلام، من سیوان هستم. امروز می‌خوام یه نکته‌ی ساده رو بگم که خیلی‌ها موقع مسواک زدن بهش توجه نمی‌کنن.',ru:'Привет, я Сейван. Сегодня я расскажу об одной простой вещи, которую многие упускают, когда чистят зубы.'};
-const texts={fa:'آخرین بار که مسواکت رو عوض کردی، کی بود؟',ru:'А вы помните, когда в последний раз меняли зубную щётку?'};
+const labels={neutral:'پایه',calm:'آرام',explain:'توضیحی',question:'پرسشی',surprise:'متعجب',excited:'هیجان‌زده'};
+const options=Object.entries(labels).map(([m,t])=>'<option value="'+m+'">'+t+'</option>').join('');
+$('take').innerHTML=options;
+const scripts={
+fa:{neutral:cue.fa,calm:'آروم نفس بکش. عجله‌ای نداریم. می‌تونیم قدم به قدم و با خیال راحت جلو بریم.',question:'یادت میاد آخرین بار کِی مسواکت رو عوض کردی؟ اصلاً به شکل موهاش دقت کردی؟',surprise:'واقعاً؟ یعنی همین یک تغییرِ کوچیک، این همه تفاوت ایجاد کرده؟ باورم نمی‌شه!',excited:'بالاخره آماده شد! بیاین با هم نتیجه رو ببینیم. من که خیلی برای این لحظه ذوق داشتم!',explain:'اول تصویر سمت راست رو نگاه کن. حالا همون قسمت رو توی تصویر سمت چپ مقایسه کن.'},
+ru:{neutral:cue.ru,calm:'Не спешите. Сделайте спокойный вдох. У нас достаточно времени, чтобы всё обсудить.',question:'А вы помните, когда в последний раз меняли зубную щётку? Обращали внимание на щетинки?',surprise:'Неужели? И такая маленькая деталь так сильно изменила результат? Вот это да!',excited:'Наконец-то всё готово! Давайте посмотрим на результат. Я так ждал этого момента!',explain:'Сначала посмотрите на снимок справа. А теперь сравните этот участок с тем, что вы видите слева.'}};
+let takes={},last=null;
+const state={
+ fa:{map:'مسواک = مِسواک',rows:[{text:'آخرین بار کی مسواک زدی؟',mood:'question',pause:380},{text:'بیا با هم یه نکته رو مرور کنیم.',mood:'explain',pause:240}]},
+ ru:{map:'десны = дёсны',rows:[{text:'А вы помните, когда меняли зубную щётку?',mood:'question',pause:380},{text:'Давайте разберёмся вместе.',mood:'explain',pause:240}]}};
+const list=()=>Array.from($('rows').children);
+const read=a=>({text:a.querySelector('textarea').value,mood:a.querySelector('.mood').value,pause:+a.querySelector('.pause').value});
+const getRows=()=>list().map(read);
+const selected=()=>$('take').value;
+const available=m=>(takes[lang]||[]).includes(m);
 function note(t){$('note').textContent=t}
 function update(){
- $('state').textContent=has[lang]?'پروفایل آماده است':'بدون پروفایل';
- $('del').hidden=!has[lang];
- for(const id of ['lang','file','del','format','text','style','speed','consent'])$(id).disabled=busy||recording;
- $('make').disabled=busy||recording||!has[lang]||!$('text').value.trim();
+ const lock=busy||recording;
+ $('state').textContent=available(selected())?'برداشت ذخیره شده است':selected()==='neutral'?'صدای پایه لازم است':'اختیاری · نمونهٔ این لحن هنوز ضبط نشده';
+ $('legend').textContent='برداشت‌های این زبان · '+((takes[lang]||[]).map(m=>labels[m]).join('، ')||'هنوز خالی است');
+ $('del').hidden=!available(selected());
+ for(const e of document.querySelectorAll('button, input, select, textarea'))e.disabled=lock;
  $('rec').disabled=busy;
- $('enroll').disabled=busy||recording||!refs||!$('consent').checked;
- $('length').textContent=$('text').value.length+' / 1500';
- $('s').textContent=$('speed').value+'×';$('e').textContent=$('style').value;
+ $('enroll').disabled=lock||!refs||!$('consent').checked;
+ const rows=getRows();
+ const total=rows.reduce((n,x)=>n+x.text.length,0);
+ $('make').disabled=lock||!has[lang]||total>1500||rows.some(x=>!x.text.trim());
+ $('length').textContent=total+' / 1500';
+ $('s').textContent=$('speed').value+'×';$('e').textContent=Math.round($('style').value*100)+'٪';
+ $('mark').hidden=lang!=='ru';
+ $('add').disabled=lock||rows.length>=48;
+ list().forEach((a,i)=>{
+  a.querySelector('.source').textContent=available(rows[i].mood)?'ضبط خودت':has[lang]?'با صدای پایه':'در انتظار پایه';
+  a.querySelector('.remove').disabled=lock||rows.length===1;
+  a.querySelector('.solo').disabled=lock||!has[lang]||!rows[i].text.trim();
+ });
 }
+function appendRow(row){
+ const a=document.createElement('article');
+ a.innerHTML='<div class="row"><select class="mood" aria-label="حس جمله">'+options+'</select><span class="source"></span><button class="remove" aria-label="حذف جمله">✕</button></div><textarea maxlength="1500" dir="auto" rows="2" placeholder="متن جمله…" aria-label="متن جمله"></textarea><div class="row"><label>مکث بعد<select class="pause" aria-label="مکث"></select></label><button class="solo">▷ فقط همین جمله</button></div>';
+ a.querySelector('textarea').value=row.text;a.querySelector('.mood').value=row.mood;
+ for(const n of [0,120,240,380,550,800,1200,2000])a.querySelector('.pause').add(new Option((n/1000)+' ثانیه',n));
+ a.querySelector('.pause').value=row.pause;
+ a.querySelector('.remove').onclick=()=>{a.remove();changed()};
+ a.querySelector('.solo').onclick=()=>render([read(a)],'جملهٔ '+(list().indexOf(a)+1)+' · '+labels[read(a).mood]);
+ $('rows').append(a);
+}
+function changed(){$('readout').hidden=true;update()}
+$('rows').oninput=changed;$('map').oninput=changed;
+$('add').onclick=()=>{appendRow({mood:'neutral',pause:240,text:''});changed();list().at(-1).querySelector('textarea').focus()};
+$('mark').onclick=()=>{const el=$('map');let pos=el.selectionEnd;el.setRangeText('́',pos,pos,'end');el.focus();changed()};
+$('show').onclick=()=>work(async()=>{
+ const resp=await call('/readback/'+lang,JSON.stringify({rows:getRows(),mapping:$('map').value}),{'Content-Type':'application/json'});
+ $('readout').textContent=(await resp.json()).map(x=>x[0]).join('\n');$('readout').hidden=false;note('متن آمادهٔ خواندن است. عددها را با حروف وارد کن.')
+});
 async function call(path,body,headers={}){
  const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'X-Studio':token,...headers},body});
  if(!res.ok)throw Error((await res.text()).slice(0,240)||'اتصال قطع شد. صفحه را دوباره باز کن.');
  return res;
 }
-async function poll(){try{const st=await(await call('/status')).json();has=st.profiles;$('status').textContent=st.status==='Ready'?st.device.toUpperCase()+' · Ready':st.status;update()}catch{$('status').textContent='Offline'}}
+async function poll(){try{const st=await(await call('/status')).json();has=st.profiles;takes=st.takes;$('status').textContent=st.status==='Ready'?st.device.toUpperCase()+' · Ready':st.status;update()}catch{$('status').textContent='Offline'}}
 async function work(fn){
  busy=true;update();note('در حال اجرا… پیشرفت را بالای صفحه یا در پنجره اجرا ببین.');
  try{await fn()}catch(err){note(err.message)}finally{busy=false;await poll();update()}
 }
 function media(id,data){const a=$(id);a.pause();if(a.src)URL.revokeObjectURL(a.src);a.removeAttribute('src');a.hidden=!data;if(data)a.src=URL.createObjectURL(data);a.load()}
 function pick(blob){refs=blob;$('consent').checked=false;media('preview',blob);update()}
-function clearOut(){media('out',null);$('save').hidden=true;$('save').removeAttribute('href')}
-function switchLang(){texts[lang]=$('text').value;lang=$('lang').value;$('cue').textContent=cue[lang];$('text').value=texts[lang];$('file').value='';$('time').textContent='';clearOut();pick(null)}
+function clearOut(){
+ for(const suffix of ['','B']){media('out'+suffix,null);$('save'+suffix).hidden=true;$('save'+suffix).removeAttribute('href');$('title'+(suffix||'A')).hidden=true}
+ last=null
+}
+function takeChanged(){$('cue').textContent=scripts[lang][selected()];$('time').textContent='';$('file').value='';pick(null)}
+function switchLang(){
+ if(list().length)state[lang]={map:$('map').value,rows:getRows()};
+ lang=$('lang').value;$('take').value='neutral';$('rows').replaceChildren();state[lang].rows.forEach(appendRow);
+ $('map').value=state[lang].map;$('readout').hidden=true;clearOut();takeChanged()
+}
+$('take').onchange=takeChanged;
 $('lang').onchange=switchLang;
 $('file').onchange=()=>pick($('file').files[0]);
 $('rec').onclick=async()=>{
@@ -77,20 +152,29 @@ $('rec').onclick=async()=>{
   stream=await navigator.mediaDevices.getUserMedia({audio:{autoGainControl:false,noiseSuppression:false,echoCancellation:false}});
   const blocks=[];recorder=new MediaRecorder(stream);
   recorder.ondataavailable=ev=>blocks.push(ev.data);
-  recorder.onstop=()=>{clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recording=false;$('rec').textContent='● ضبط دوباره';$('file').value='';pick(new Blob(blocks,{type:recorder.mimeType}));note('نمونه را گوش کن، سپس ساخت پروفایل را بزن.')};
+  recorder.onstop=()=>{clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recording=false;$('rec').textContent='● ضبط دوباره';$('file').value='';pick(new Blob(blocks,{type:recorder.mimeType}));note('نمونه را گوش کن، سپس ذخیرهٔ برداشت را بزن.')};
   recorder.start();recording=true;$('rec').textContent='■ توقف ضبط';const start=Date.now();
   clock=setInterval(()=>{let t=(Date.now()-start)/1000;$('time').textContent=t.toFixed(1)+' s';if(t>=9.8&&recorder.state==='recording')recorder.stop()},100)
  }catch{if(stream)stream.getTracks().forEach(t=>t.stop());note('میکروفون در دسترس نیست. فایل صوتی انتخاب کن.')}
  finally{busy=false;update()}
 };
-$('enroll').onclick=()=>{if(has[lang]&&!confirm('پروفایل این زبان جایگزین شود؟'))return;work(async()=>{
- const n=await(await call('/profile/'+lang,refs)).json();pick(null);$('file').value='';clearOut();note('پروفایل ذخیره شد · '+n+' ثانیه. حالا متن را به صدا تبدیل کن.')})};
-$('del').onclick=()=>{if(confirm('پروفایل این زبان از دستگاه پاک شود؟'))work(async()=>{await call('/remove/'+lang,'');clearOut();pick(null);$('file').value='';note('پروفایل حذف شد.')})};
-$('make').onclick=()=>work(async()=>{
- clearOut();const fmt=$('format').value;
- const data=await(await call('/render/'+lang+'/'+fmt,JSON.stringify({text:$('text').value,speed:$('speed').value,style:$('style').value}),{'Content-Type':'application/json'})).blob();
- media('out',data);$('save').href=$('out').src;$('save').download='SayVoice-'+lang+'-'+Date.now()+'.'+fmt;$('save').hidden=false;note('صدا آماده است. قبل از خروج فایل را ذخیره کن.')
-});
-for(const id of ['text','style','speed','consent'])$(id).oninput=update;
-$('text').value=texts.fa;switchLang();poll();setInterval(poll,1800);
+$('enroll').onclick=()=>{if(available(selected())&&!confirm('فقط همین برداشت جایگزین شود؟'))return;work(async()=>{
+ const n=await(await call('/profile/'+lang+'?mood='+selected(),refs)).json();pick(null);$('file').value='';clearOut();note('برداشت ذخیره شد · '+n+' ثانیه. برای تولید صدا، برداشت پایه لازم است.')})};
+$('del').onclick=()=>{if(confirm('فقط پروفایل انتخاب‌شده حذف شود؟ بقیهٔ برداشت‌ها باقی می‌مانند.'))work(async()=>{await call('/remove/'+lang+'?mood='+selected(),'');clearOut();pick(null);$('file').value='';note('پروفایل حذف شد.')})};
+function display(item,suffix){
+ media('out'+suffix,item.data);
+ const link=$('save'+suffix),title=$('title'+(suffix||'A'));
+ link.href=$('out'+suffix).src;link.download=item.name;link.hidden=false;
+ title.textContent=(suffix?'قبلی · ':'جدید · ')+item.label;title.hidden=false
+}
+function render(rows,label){return work(async()=>{
+ const fmt=$('format').value;
+ const data=await(await call('/render/'+lang+'/'+fmt,JSON.stringify({rows,mapping:$('map').value,speed:$('speed').value,amount:$('style').value}),{'Content-Type':'application/json'})).blob();
+ if(last)display(last,'B');
+ last={data,name:'SayVoice-'+lang+'-'+Date.now()+'.'+fmt,label};
+ display(last,'');note('صدا آماده است. قبل از خروج فایل را ذخیره کن.')
+})}
+$('make').onclick=()=>render(getRows(),'اجرای کامل');
+for(const id of ['style','speed','consent'])$(id).oninput=update;
+switchLang();poll();setInterval(poll,1800);
 </script></html>
