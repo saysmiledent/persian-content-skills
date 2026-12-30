@@ -45,7 +45,9 @@ def index():
 
 @app.get("/status")
 def state():
-    return dict(status=voice.status, device=voice.device, profiles={k: voice.profile(k).is_file() for k in voice.T3})
+    return dict(status=voice.status, device=voice.device,
+                takes={k:[m for m in voice.MOODS if voice.profile(k,m).is_file()] for k in voice.T3},
+                profiles={k: voice.profile(k).is_file() for k in voice.T3})
 
 
 def run(fn, *args):
@@ -65,21 +67,33 @@ def run(fn, *args):
 
 
 @app.post("/profile/{lang}")
-async def profile(lang: Lang, request: Request):
+async def profile(lang: Lang, request: Request, mood: str="neutral"):
     from starlette.concurrency import run_in_threadpool
     data = await request.body()
-    return await run_in_threadpool(run, voice.enroll, lang, data)
+    return await run_in_threadpool(run, voice.enroll, lang, data, mood)
 
 
 @app.post("/remove/{lang}")
-def remove(lang: Lang):
-    return run(lambda: voice.profile(lang).unlink(missing_ok=True))
+def remove(lang: Lang, mood: str="neutral"):
+    return run(lambda: voice.profile(lang, mood).unlink(missing_ok=True))
+
+
+@app.post("/readback/{lang}")
+def readback(lang: Lang, body: dict):
+    try:
+        return voice.plan(lang, body['rows'], body.get('mapping',''))
+    except (ValueError, KeyError, TypeError, AttributeError) as ex:
+        return PlainTextResponse(str(ex), 400)
 
 
 @app.post("/render/{lang}/{fmt}")
 def render(lang: Lang, fmt: Literal["mp3", "wav"], body: dict):
     def make():
-        result = voice.synth(lang, str(body["text"]), float(body["speed"]), float(body["style"]), fmt)
+        if "rows" in body:
+            result = voice.perform(lang, body["rows"], body.get("mapping",""), float(body.get("speed",1)),
+                                   float(body.get("amount",.75)), fmt)
+        else:
+            result = voice.synth(lang, str(body["text"]), float(body["speed"]), float(body["style"]), fmt)
         return Response(result, media_type="audio/mpeg" if fmt == "mp3" else "audio/wav")
     return run(make)
 
